@@ -1,7 +1,7 @@
 # Hermes Mattermost Enhancer Plugin
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%20v0.23-blue)](https://github.com/nousresearch/hermes-agent)
+[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%20v1.0-blue)](https://github.com/nousresearch/hermes-agent)
 [![Release](https://img.shields.io/github/v/release/a-nomad-studio/hermes-plugin-mattermost-enhancer?label=release)](https://github.com/a-nomad-studio/hermes-plugin-mattermost-enhancer/releases)
 
 English Version | [中文版本](./README.zh-CN.md)
@@ -202,7 +202,7 @@ This plugin bridges Hermes with Mattermost's native capabilities, delivering a f
 ## 🚀 Quick Start (4 Steps)
 
 ### Prerequisites
-- ✅ [Hermes Agent](https://github.com/nousresearch/hermes-agent) installed (version ≥ v0.23.0)
+- ✅ [Hermes Agent](https://github.com/nousresearch/hermes-agent) installed (version ≥ v1.0.0)
 - ✅ Active Mattermost server with a configured Bot account
 - ✅ Python 3.11+ environment
 

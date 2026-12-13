@@ -16,19 +16,24 @@
 #   Typing 指示器进 Thread — 覆写 send_typing()
 #   footer 编辑合并 — 覆写 send()/edit_message()
 #
-#   活跃 patch（当前 2 个必需）：
-#   E-P2. Clarify Session 分裂修复（gateway/run_inbound.py _hm_clarify_reply）
-#         Mattermost Thread 模型下 thread_sessions_per_user 配置
-#         导致 _quick_key ≠ canonical session key，Clarify 响应发到
-#         错误的 session。canonical fallback + canonical 解析二合一。
-#   E-P4. Session 串台修复（gateway/run_startup.py _resume_pending_candidates）
-#         Gateway 重启后同 channel 多 Thread auto-resume 时
-#         响应串到错误的 Thread。
+#   活跃 patch（当前 1 个必需）：
+#   E-P4. Session 串台修复（gateway/run_restored_delivery.py resume_pending_candidates）
+#         Gateway 重启后同 channel 多 Thread auto-resume 时响应串到错误的 Thread。
+#         v1.0.3 把候选枚举抽成模块级函数（run_startup.py 的方法只剩 3 行转发），
+#         修复点随之搬到新宿主。
+#
+#   已由上游架构解决（本轮移除 E-P2）：
+#     E-P2 Clarify Session 分裂 → v1.0.3 两处变化使前提消失：
+#       ① 文本结算改为 attempt_text_response(clarify_id)，不再按 session key 索引；
+#       ② 入站查找与管理侧注册共用同一个 build_session_key 生成器
+#          （thread_sessions_per_user 默认 False ⇒ Thread 共享 key），
+#          _quick_key 不再可能与注册 key 分叉。
+#       实测：两处锚点在 v1.0.3 与 origin/main 均 0 命中，改写已无意义。
 #
 #   已被上游重构覆盖（不再需要 shell patch）：
 #     E-P3 Clarify 并发守护 → 上游把 clarify 拦截统一收敛到
 #       _hm_pending_reply_intercepts（run_inbound.py，session 创建之前
-#       执行），E-P2 重写后已在一个函数内覆盖全部场景。
+#       执行；v1.0.3 仍在）。
 #
 #   已移除（更早）：
 #     E-P1 工具进度进 Thread → 上游 _resolve_progress_thread_id 链路
@@ -40,45 +45,26 @@
 #     评论→正文合并 / 幽灵代码围栏 / stream fallback 丢失 reply_to
 #
 #   版本感知：
-#     最后验证: 2026-11-17
-#     Hermes 版本: v0.23.1（installed=3b42157858，origin/main=c664ffdbccd）
+#     最后验证: 2026-12-14
+#     Hermes 版本: v1.0.3（installed=0d1146454c1f，origin/main=b12615d9a6c）
 #     验证方式: A+B+C 三重验证（上游等价实现 / 完整 old_string / 当前源码唯一匹配）
-#     E-P2 两个锚点、E-P4 锚点均唯一匹配安装树（C=1），check 签名 0 命中。
-#     E-P2/E-P4 的 old_string 在 origin/main 已断裂（上游重构），但语义修复仍未落地：
-#       E-P2 上游 get_pending_for_session(_quick_key) 依旧没有 canonical fallback；
-#       E-P4 上游把 _resume_pending_candidates 抽到
-#            gateway/run_restored_delivery.py::resume_pending_candidates，
-#            仍无 Mattermost per-channel 去重 —— 下次升级需在新宿主重写锚点。
-#     E-P3 由上游 _hm_pending_reply_intercepts 统一拦截架构覆盖，维持移除。
+#     已验证（v1.0.3 / origin:main=b12615d9a6c）：
+#       E-P4. run_restored_delivery.py（per-channel 去重）— A=0、B=1（新锚点）、C=1
+#       E-P2. run_inbound.py（Clarify Session）        — 移除：上游按 clarify_id 结算
+#       E-P3. run_inbound.py（Clarify 并发）           — 上游统一拦截架构覆盖
 #     register_platform 转交 bundled AUTHZ 全量字段（含 allow_bots_env）。
 #     Adapter imports the bundled plugin from the canonical plugins.platforms namespace.
 #
-#   已验证（v0.23.1 / origin:main=c664ffdbccd）：
-#     E-P2. run_inbound.py (Clarify Session)  — A=0、B=0（上游重构）、C=1+1
-#     E-P3. run_inbound.py (Clarify 并发)     — 上游统一拦截架构覆盖
-#     E-P4. run_startup.py (Session 串台去重) — A=0、B=0（上游抽出新模块）、C=1
-#
-#   插件侧同步审计（adapter.py，2026-10-24）：
-#     退役覆写 9 个（上游 _post_message 链已覆盖）：send_multiple_images /
-#     send_image / send_image_file / send_document / send_video / send_voice /
-#     _derive_reply_to / _send_local_file / _send_url_as_file；
-#     send() 改为 footer 拦截 + 委托上游；edit_message 只留 metadata 兼容 +
-#     空内容防护（上游 PUT 已带 30s timeout）；_resolve_root_id 签名对齐
-#     （str→str，失败回退 post_id）；补上 __init__ 缺失的 super().__init__；
-#     session_key 改用上游 build_session_key（per-user 规则对齐，见 state.db）；
-#     移除死代码 _update_bot_post（_api_put 已被上游删除）与
-#     send_model_picker（恒失败覆写会阻断上游 picker 探测）。
-#
-#   插件侧同步审计（adapter.py，2026-11-17 / Hermes v0.23.1）：
-#     审批卡片改为覆写上游钩子 _send_exec_approval_prompt，不再整体覆写
-#     send_exec_approval —— v0.23.1 新增 card_shows_whole_command 闸门
-#     （命令未能完整展示时卡片只保留「拒绝」），整体覆写会把它绕过。
-#     卡片按钮直接采用上游 (label, choice, style) 三元组（once/session/
-#     always/deny），标签随 display.language 本地化；_EA_CARD_CAP=3800
-#     让上游按 MM 单帖上限裁剪预览。
-#     回调改用 resolve_gateway_approval_card（带 actor_id）：Deny-only 检查与
-#     点击者授权在同一临界区，旧的 resolve_gateway_approval 两者都不做。
-#     supports_exec_approval_buttons 不再手工覆写，由上游按钩子是否被覆写判定。
+#   插件侧同步审计（adapter.py，2026-12-14 / Hermes v1.0.3）：
+#     覆写签名 vs 上游全量对照：send / edit_message / send_typing / send_clarify /
+#     connect / _send_exec_approval_prompt / build_source / _resolve_root_id /
+#     _ws_connect_and_listen / max_message_length_for_chat / streaming_overflow_limit
+#     全部一致；ExecApprovalPrompt 字段未变（chat_id/session_key/text/actions/
+#     command/description/smart_denied/metadata/request_id）；register_platform 的
+#     27 个 kwargs 全部被 PlatformEntry 接受；build_session_key 仍可从 gateway.session
+#     导入；MRO = MattermostApprovalAdapter → MattermostAdapter → BasePlatformAdapter →
+#     _SessionModelSettingsMixin。上游本版新增 _sender_is_bot() 与媒体 SSRF/大小闸门，
+#     插件的对应覆写早已退役，无需跟随。
 #
 # 使用方法：
 #   ./scripts/hermes-mattermost-enhancer.sh check   # 检查状态
@@ -166,109 +152,37 @@ run_patch() {
     return 0
 }
 
-# ── E-P2: Clarify Session 分裂修复 ───────────────────────────────────────
-#
-# Mattermost Thread 模型下，thread_sessions_per_user 配置会导致
-# _quick_key ≠ canonical session key。Clarify 使用 _quick_key 查找
-# pending clarify，找不到就以为是新消息，创建新的 agent session，
-# 导致「AI 失忆」（之前的对话上下文丢失）。
-#
-# v2026.9 重写：宿主从 run.py 迁至 run_inbound.py _hm_clarify_reply
-# （上游新统一拦截入口 _hm_pending_reply_intercepts 的组成部分）。
-# 同时覆盖原 E-P3 场景：canonical key 找到 pending 后，用 canonical key
-# 完成文本解析（attempt_text_response_for_session 也按 key 索引）。
-
-patch_clarify_session() {
-    run_patch "gateway/run_inbound.py" \
-        "Fix: clarify session split causing AI amnesia（修复「Clarify 打断导致 AI 失忆」的问题）" \
-        'Enhancer canonical clarify fallback' <<'PYEOF'
-import sys
-file_path = sys.argv[1]
-with open(file_path, 'r') as f:
-    content = f.read()
-
-# Part A: canonical fallback for the pending lookup.
-old = '''        try:
-            from tools import clarify_gateway as _clarify_mod
-            _pending_clarify = _clarify_mod.get_pending_for_session(_quick_key, include_choice_prompts=True)
-        except Exception:
-            return None
-        if _pending_clarify is None:
-            return None'''
-
-new = '''        try:
-            from tools import clarify_gateway as _clarify_mod
-            _effective_clarify_key = _quick_key
-            _pending_clarify = _clarify_mod.get_pending_for_session(_quick_key, include_choice_prompts=True)
-            # Enhancer canonical clarify fallback: under thread_sessions_per_user,
-            # _quick_key (per-thread key) can differ from the canonical session
-            # key the clarify was registered under. Only in Thread contexts —
-            # non-Thread paths always have _quick_key == canonical key, and
-            # calling get_or_create_session there breaks Telegram topic lobby.
-            if _pending_clarify is None and source.thread_id:
-                try:
-                    _canonical_entry = await self.async_session_store.get_or_create_session(source)
-                    _canonical_key = _canonical_entry.session_key
-                    if _canonical_key != _quick_key:
-                        _pending_clarify = _clarify_mod.get_pending_for_session(
-                            _canonical_key, include_choice_prompts=True,
-                        )
-                        _effective_clarify_key = _canonical_key
-                except Exception:
-                    pass
-        except Exception:
-            return None
-        if _pending_clarify is None:
-            return None'''
-
-if old not in content:
-    print("SKIP")
-    sys.exit(0)
-content = content.replace(old, new)
-
-# Part B: resolve via the effective (canonical) key — same function, so the
-# two parts must both match; if Part B's anchor is gone the upstream shape
-# changed and we restore nothing (file untouched because we only write at end).
-old_b = '        _text_outcome = _clarify_mod.attempt_text_response_for_session(_quick_key, _raw_clarify_reply)'
-new_b = '''        _text_outcome = _clarify_mod.attempt_text_response_for_session(
-            _effective_clarify_key, _raw_clarify_reply)'''
-
-if old_b not in content:
-    print("SKIP")
-    sys.exit(0)
-content = content.replace(old_b, new_b)
-
-with open(file_path, 'w') as f:
-    f.write(content)
-print("APPLIED")
-PYEOF
-}
-
 # ── E-P4: Session 串台修复 — 同 channel 多 thread auto-resume 去重 ──────
 #
-# Gateway 重启时，同一 channel 下多个 Thread 的 session 会同时 auto-resume。
-# 此时响应可能从 Thread A 的 session 串到 Thread B，用户看到不相关的内容。
+# Gateway 重启时，同一 channel 下多个 Thread 的 session 会同时 auto-resume，
+# 响应可能从 Thread A 的 session 串到 Thread B。
 #
-# v2026.9 重写：宿主从 run.py 迁至 run_startup.py _resume_pending_candidates
-# （SIGTERM 守卫已抽为上游独立守卫模块，旧锚点消失）。
-# 修复：候选去重，每 (platform, chat_id) 只保留 updated_at 最新的。
+# v1.0.3 重写：候选枚举被抽成模块级函数
+# gateway/run_restored_delivery.py::resume_pending_candidates（run_startup.py 的
+# _resume_pending_candidates 只剩 3 行转发）。上游仍无 Mattermost per-channel 去重，
+# 修复点在新的 `return candidates` 之前，锚点取「restart-loop guard 收尾 + return」。
 
 patch_session_dedup() {
-    run_patch "gateway/run_startup.py" \
-        "Fix: auto-resume session leaking into wrong thread（修复「Gateway重启后多条Thread session串台」的问题）" \
+    run_patch "gateway/run_restored_delivery.py" \
+        "Fix: auto-resume session leaking into wrong thread（修复「Gateway重启后 session 串台」的问题）" \
         'Deduplicate Mattermost resumes only' <<'PYEOF'
 import sys
 file_path = sys.argv[1]
 with open(file_path, "r") as f:
     content = f.read()
 
-old = '''        return candidates
+old = '''            logger.debug("Restart-loop guard check skipped: %s", exc, exc_info=True)
+    return candidates'''
 
-    def _resume_owner_authorized(self, session_key: str, source) -> bool:'''
-
-new = '''        # Deduplicate Mattermost resumes only: keep the most recent session
-        # per channel. Other platforms must retain every pending session.
-        from gateway.config import Platform
+new = '''            logger.debug("Restart-loop guard check skipped: %s", exc, exc_info=True)
+    # Deduplicate Mattermost resumes only: a restart can leave several Thread
+    # sessions of one channel pending at once, and resuming all of them mixes
+    # one thread's answer into another. Keep the most recent session per
+    # channel; other platforms must retain every pending session.
+    # NOTE: Platform comes from this module's own import — a local
+    # `from gateway.config import Platform` here would shadow it and break the
+    # RELAY lookup above with UnboundLocalError (observed by probe).
+    if candidates:
         _per_chat: dict = {}
         _retained: list = []
         for entry in candidates:
@@ -286,9 +200,8 @@ new = '''        # Deduplicate Mattermost resumes only: keep the most recent ses
                 )
             ):
                 _per_chat[key] = entry
-        return _retained + list(_per_chat.values())
-
-    def _resume_owner_authorized(self, session_key: str, source) -> bool:'''
+        candidates = _retained + list(_per_chat.values())
+    return candidates'''
 
 if old in content:
     content = content.replace(old, new)
@@ -329,18 +242,10 @@ check_status() {
 
     check_clarify_guard_status
 
-    local ok_count=0 total=2
-
-    # E-P2
-    if grep -q 'Enhancer canonical clarify fallback' "${AGENT_DIR}/gateway/run_inbound.py" 2>/dev/null; then
-        ok "Fix: clarify session split causing AI amnesia（修复「Clarify 打断导致 AI 失忆」的问题）"
-        ok_count=$((ok_count + 1))
-    else
-        warn "Fix: clarify session split causing AI amnesia（修复「Clarify 打断导致 AI 失忆」的问题）"
-    fi
+    local ok_count=0 total=1
 
     # E-P4
-    if grep -q 'Deduplicate Mattermost resumes only' "${AGENT_DIR}/gateway/run_startup.py" 2>/dev/null; then
+    if grep -q 'Deduplicate Mattermost resumes only' "${AGENT_DIR}/gateway/run_restored_delivery.py" 2>/dev/null; then
         ok "Fix: auto-resume session leaking into wrong thread（修复「Gateway重启后 session 串台」的问题）"
         ok_count=$((ok_count + 1))
     else
@@ -393,7 +298,6 @@ apply_all() {
     local failed_patches=0
     info "Fixing issues with Hermes in Mattermost...（正在修复 Mattermost 相关问题...）"
     echo ""
-    patch_clarify_session
     patch_session_dedup
     echo ""
     if [[ $failed_patches -eq 0 ]]; then

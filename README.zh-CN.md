@@ -1,7 +1,7 @@
 # Hermes Mattermost Enhancer Plugin
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%20v0.23-blue)](https://github.com/nousresearch/hermes-agent)
+[![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A5%20v1.0-blue)](https://github.com/nousresearch/hermes-agent)
 [![Release](https://img.shields.io/github/v/release/a-nomad-studio/hermes-plugin-mattermost-enhancer?label=release)](https://github.com/a-nomad-studio/hermes-plugin-mattermost-enhancer/releases)
 
 [English Version](./README.md) | 中文版本
@@ -202,7 +202,7 @@
 ## 🚀 快速上手（4 步）
 
 ### 前提条件
-- ✅ 已安装 [Hermes Agent](https://github.com/nousresearch/hermes-agent)（版本 ≥ v0.23.0）
+- ✅ 已安装 [Hermes Agent](https://github.com/nousresearch/hermes-agent)（版本 ≥ v1.0.0）
 - ✅ 拥有一个可用的 Mattermost 服务器与已配置好的 Bot 账号
 - ✅ Python 3.11+ 环境
 
