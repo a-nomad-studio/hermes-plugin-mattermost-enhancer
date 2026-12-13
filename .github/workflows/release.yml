@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag (for example v2026.9.14, aligned to Hermes CalVer)'
+        description: 'Release tag (SemVer, e.g. v1.0.0; MAJOR tracks the Hermes major line)'
         required: true
         type: string
 
@@ -23,9 +23,9 @@ jobs:
       - name: Validate version format
         run: |
           VERSION="${{ github.event.inputs.version }}"
-          if ! echo "$VERSION" | grep -qE '^v[0-9]{4}\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9]+)?$'; then
+          if ! echo "$VERSION" | grep -qE '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
             echo "❌ 版本号格式错误：$VERSION"
-            echo "正确格式：v2026.7.7.2（对齐 Hermes CalVer），或 v2026.7.7.2-3（Hermes base + 插件修订号）"
+            echo "正确格式：SemVer vX.Y.Z（MAJOR 跟随 Hermes 主版本），或预发布 vX.Y.Z-rc.1"
             exit 1
           fi
           if git rev-parse "$VERSION" >/dev/null 2>&1; then

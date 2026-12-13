@@ -297,13 +297,27 @@ hermes gateway restart
 - 在 `~/.hermes/.env` 中添加 `MATTERMOST_TASK_PROGRESS=off`（或在 `config.yaml` 的 `mattermost:` 段添加 `task_progress: off`），重启 Gateway 即可。
 
 **Q: 输入 `/stop` 提示 `Unknown command: /stop`？**
-- 先确认插件版本 ≥ v2026.11.17-1（`/stop` 支持在该版本加入），再确认 `~/.hermes/.env` 的 `MATTERMOST_SLASH_COMMAND_TOKENS` 里登记了 `stop=<该指令的 Token>`，改完重启 Gateway。
+- 先确认插件含 `/stop` 支持（v2026.11.17-1 起的所有版本，含 v1.x 系列），再确认 `~/.hermes/.env` 的 `MATTERMOST_SLASH_COMMAND_TOKENS` 里登记了 `stop=<该指令的 Token>`，改完重启 Gateway。
 - 顺带说明一个"歪招"：早期没有斜杠指令时，打 ` /stop`（**前面多一个空格**）也能停任务——Mattermost 客户端只拦截以 `/` 开头的消息，加空格就变成普通消息发了出去，再被插件还原成命令交给网关。正式注册斜杠指令后不再需要这个技巧，直接打 `/stop` 即可。
 
 **Q: 升级 Hermes Agent 后，需要重新配置吗？**
 - 插件的配置与环境变量永久保留。升级后建议在插件目录运行一次 `./scripts/hermes-mattermost-enhancer.sh check` 确认系统适配状态即可。
 
 ---
+
+## 🏷️ 版本号规则
+
+插件使用[语义化版本](https://semver.org/lang/zh-CN/)（SemVer），并把 MAJOR 与 Hermes 主版本对齐：
+
+| 位 | 递增时机 |
+|---|---|
+| **MAJOR** | 跟随 Hermes 主版本：Hermes 进入 2.x（或适配层不再向后兼容）时同步跳 2.0.0 |
+| **MINOR** | 插件新增能力（新指令、新卡片、新交互） |
+| **PATCH** | 兼容性修复与缺陷修复，不含行为新增 |
+
+- 与 Hermes 的精确兼容范围由 `plugin.yaml` 的 `requires_hermes` 声明（当前 `>=1.0.0`），不再把 Hermes 版本号编进 tag。
+- 历史 CalVer tag（`v2026.11.17-1` … `v2026.12.12-1`）保留不动，仅作历史；`v1.0.0` 起为 SemVer。
+- 发布方式不变：`gh workflow run "Create Release" -f version=vX.Y.Z`，workflow 校验 SemVer、写回 `plugin.yaml`、打 tag 并建 Release。
 
 ## 📁 项目结构
 

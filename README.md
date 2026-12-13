@@ -297,13 +297,27 @@ hermes gateway restart
 - Set `MATTERMOST_TASK_PROGRESS=off` in `~/.hermes/.env` (or `task_progress: off` in `config.yaml` under `mattermost:`) and restart the Gateway.
 
 **Q: Typing `/stop` returns `Unknown command: /stop`?**
-- Check that the plugin is v2026.11.17-1 or newer (`/stop` support landed there), and that `stop=<its token>` is registered in `MATTERMOST_SLASH_COMMAND_TOKENS` inside `~/.hermes/.env`. Restart the Gateway after editing.
+- Check that the plugin includes `/stop` support (every release from v2026.11.17-1 on, including the v1.x line), and that `stop=<its token>` is registered in `MATTERMOST_SLASH_COMMAND_TOKENS` inside `~/.hermes/.env`. Restart the Gateway after editing.
 - Worth knowing: before the slash command existed, ` /stop` (**one extra leading space**) worked too — the Mattermost client only intercepts messages that *start* with `/`, so the leading space let it through as a normal post, which the plugin then restored to a command. Once the slash command is registered, that trick is unnecessary — just type `/stop`.
 
 **Q: Do I need to reconfigure when upgrading Hermes?**
 - Configurations in `.env` and `config.yaml` persist across updates. After major Hermes upgrades, simply run `./scripts/hermes-mattermost-enhancer.sh check` to verify compatibility.
 
 ---
+
+## 🏷️ Versioning
+
+The plugin uses [Semantic Versioning](https://semver.org/) (SemVer), with MAJOR aligned to Hermes' major line:
+
+| Part | Bumped when |
+|---|---|
+| **MAJOR** | Hermes moves to a new major (2.x) or the adapter contract stops being backward compatible — the plugin follows at 2.0.0 |
+| **MINOR** | New plugin capabilities (commands, cards, interactions) |
+| **PATCH** | Compatibility and bug fixes only, no new behavior |
+
+- The exact Hermes range is declared by `requires_hermes` in `plugin.yaml` (currently `>=1.0.0`) instead of encoding the Hermes version into the tag.
+- Historical CalVer tags (`v2026.11.17-1` … `v2026.12.12-1`) are left untouched as history; SemVer starts at `v1.0.0`.
+- Releasing is unchanged: `gh workflow run "Create Release" -f version=vX.Y.Z`; the workflow validates SemVer, writes `plugin.yaml`, tags, and publishes the Release.
 
 ## 📁 Project Structure
 
